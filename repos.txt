@@ -1,0 +1,4 @@
+# 每行一个本地仓库路径，例如：
+# Each line contains a local repository path, for example:
+# C:\Users\xxx\Projects\my-repo
+# /home/user/projects/another-repo
