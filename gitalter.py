@@ -102,6 +102,27 @@ def build_callback_script():
     return "\n".join(lines)
 
 
+def build_tag_callback_script():
+    """根据 REPLACE_RULES 生成 git-filter-repo 的 --tag-callback 脚本，
+    用于改写 annotated tag 中的 tagger 名称和邮箱"""
+    lines = []
+    for i, rule in enumerate(REPLACE_RULES):
+        old_name = rule["old_name"]
+        old_email = rule["old_email"]
+        new_name = rule["new_name"]
+        new_email = rule["new_email"]
+
+        keyword = "if" if i == 0 else "elif"
+        lines.append(
+            f'{keyword} tag.tagger_name == b"{old_name}" '
+            f'or tag.tagger_email == b"{old_email}":'
+        )
+        lines.append(f'    tag.tagger_name = b"{new_name}"')
+        lines.append(f'    tag.tagger_email = b"{new_email}"')
+
+    return "\n".join(lines)
+
+
 def get_remote_url(repo_path):
     """获取仓库的 origin 远程 URL"""
     ok, out = run_command(["git", "remote", "get-url", "origin"], cwd=repo_path)
@@ -167,13 +188,17 @@ def process_repo(repo_path):
         else:
             print("  未配置 origin 远程（跳过恢复远程步骤）")
 
-        # 2. 执行 filter-repo
-        print("\n[2/3] 修改提交记录...")
+        # 2. 执行 filter-repo（同时改写 commit 和 annotated tag）
+        print("\n[2/3] 修改提交记录和标签...")
         callback = build_callback_script()
-        print(f"  回调脚本:\n{callback}")
+        tag_callback = build_tag_callback_script()
+        print(f"  commit 回调脚本:\n{callback}")
+        print(f"  tag 回调脚本:\n{tag_callback}")
 
         ok, err = run_command(
-            ["git", "filter-repo", "--force", "--commit-callback", callback],
+            ["git", "filter-repo", "--force",
+             "--commit-callback", callback,
+             "--tag-callback", tag_callback],
             cwd=repo_path,
             timeout=1800,
         )
